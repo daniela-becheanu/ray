@@ -70,6 +70,9 @@ bool operator==(const ray::rpc::SchedulingStrategy &lhs,
     return google::protobuf::util::MessageDifferencer::Equivalent(
         lhs.node_label_scheduling_strategy(), rhs.node_label_scheduling_strategy());
   }
+  case ray::rpc::SchedulingStrategy::kCostAwareSchedulingStrategy:
+    // Stateless strategy — all instances are equivalent.
+    return true;
   default:
     return true;
   }

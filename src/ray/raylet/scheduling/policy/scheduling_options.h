@@ -41,6 +41,7 @@ enum class SchedulingType {
   BUNDLE_STRICT_SPREAD = 7,
   AFFINITY_WITH_BUNDLE = 8,
   NODE_LABEL = 9,
+  COST_AWARE = 10,
 };
 
 // Label-domain-level scheduling strategies for placement groups.
@@ -132,6 +133,19 @@ struct SchedulingOptions {
         /*target_label_domain*/ std::nullopt,
         std::move(scheduling_context));
   }
+
+  /// Cost-aware scheduling: picks the node with minimum weighted cost.
+  ///   cost = alpha * norm_cpu + beta * norm_mem + gamma * norm_queue
+  /// Weights are defined as compile-time constants in CostAwareSchedulingPolicy.
+  /// \param avoid_local_node Set to true when the scheduler is forcing spillback.
+  static SchedulingOptions CostAware(bool avoid_local_node = false) {
+    return SchedulingOptions(SchedulingType::COST_AWARE,
+                             /*spread_threshold*/ 0.0f,
+                             avoid_local_node,
+                             /*require_node_available*/ true,
+                             RayConfig::instance().scheduler_avoid_gpu_nodes());
+  }
+
   /*
    * Bundle scheduling options.
    */

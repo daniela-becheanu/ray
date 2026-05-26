@@ -107,6 +107,12 @@ message DefaultSchedulingStrategy {}
 
 message SpreadSchedulingStrategy {}
 
+// Cost-aware scheduling strategy: selects the node with the minimum weighted cost
+// computed as: alpha*norm_cpu + beta*norm_mem + gamma*norm_queue_len.
+// Weights are baked into the C++ policy class as compile-time constants.
+// This message is intentionally parameter-free for the initial implementation.
+message CostAwareSchedulingStrategy {}
+
 // Update std::hash<SchedulingStrategy> and operator== in task_spec.h when this is
 // changed.
 message SchedulingStrategy {
@@ -119,6 +125,8 @@ message SchedulingStrategy {
     SpreadSchedulingStrategy spread_scheduling_strategy = 3;
     NodeAffinitySchedulingStrategy node_affinity_scheduling_strategy = 4;
     NodeLabelSchedulingStrategy node_label_scheduling_strategy = 5;
+    // Minimum-cost scheduling strategy.
+    CostAwareSchedulingStrategy cost_aware_scheduling_strategy = 6;
   }
 }
 

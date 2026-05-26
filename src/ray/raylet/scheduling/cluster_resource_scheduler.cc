@@ -203,6 +203,11 @@ scheduling::NodeID ClusterResourceScheduler::GetBestSchedulableNode(
   } else if (scheduling_strategy.has_node_label_scheduling_strategy()) {
     best_node_id = scheduling_policy_->Schedule(
         resource_request, SchedulingOptions::NodeLabelScheduling(scheduling_strategy));
+  } else if (scheduling_strategy.scheduling_strategy_case() ==
+             rpc::SchedulingStrategy::SchedulingStrategyCase::
+                 kCostAwareSchedulingStrategy) {
+    best_node_id = scheduling_policy_->Schedule(
+        resource_request, SchedulingOptions::CostAware(/*avoid_local_node=*/force_spillback));
   } else {
     // TODO(Alex): Setting require_available == force_spillback is a hack in order to
     // remain bug compatible with the legacy scheduling algorithms.

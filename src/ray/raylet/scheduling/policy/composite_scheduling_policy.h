@@ -19,6 +19,7 @@
 #include "ray/raylet/scheduling/cluster_resource_manager.h"
 #include "ray/raylet/scheduling/policy/affinity_with_bundle_scheduling_policy.h"
 #include "ray/raylet/scheduling/policy/bundle_scheduling_policy.h"
+#include "ray/raylet/scheduling/policy/cost_aware_scheduling_policy.h"
 #include "ray/raylet/scheduling/policy/hybrid_scheduling_policy.h"
 #include "ray/raylet/scheduling/policy/label_domain_bundle_scheduling_policy.h"
 #include "ray/raylet/scheduling/policy/node_affinity_scheduling_policy.h"
@@ -50,7 +51,10 @@ class CompositeSchedulingPolicy : public ISchedulingPolicy {
                                      cluster_resource_manager.GetBundleLocationIndex()),
         node_label_scheduling_policy_(local_node_id,
                                       cluster_resource_manager.GetResourceView(),
-                                      is_node_available) {}
+                                      is_node_available),
+        cost_aware_policy_(
+            local_node_id, cluster_resource_manager.GetResourceView(), is_node_available) {
+  }
 
   scheduling::NodeID Schedule(const ResourceRequest &resource_request,
                               SchedulingOptions options) override;
@@ -62,6 +66,7 @@ class CompositeSchedulingPolicy : public ISchedulingPolicy {
   NodeAffinitySchedulingPolicy node_affinity_policy_;
   AffinityWithBundleSchedulingPolicy affinity_with_bundle_policy_;
   NodeLabelSchedulingPolicy node_label_scheduling_policy_;
+  CostAwareSchedulingPolicy cost_aware_policy_;
 };
 
 /// A composite scheduling policy that routes the request to the underlining

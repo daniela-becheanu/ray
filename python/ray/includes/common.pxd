@@ -220,6 +220,8 @@ cdef extern from "src/ray/protobuf/common.pb.h" nogil:
         void set_soft(c_bool soft)
         void set_spill_on_unavailable(c_bool spill_on_unavailable)
         void set_fail_on_unavailable(c_bool fail_on_unavailable)
+    cdef cppclass CCostAwareSchedulingStrategy "ray::rpc::CostAwareSchedulingStrategy":  # noqa: E501
+        CCostAwareSchedulingStrategy()
     cdef cppclass CSchedulingStrategy "ray::rpc::SchedulingStrategy":
         CSchedulingStrategy()
         void clear_scheduling_strategy()
@@ -228,6 +230,7 @@ cdef extern from "src/ray/protobuf/common.pb.h" nogil:
         CPlacementGroupSchedulingStrategy* mutable_placement_group_scheduling_strategy()  # noqa: E501
         CNodeAffinitySchedulingStrategy* mutable_node_affinity_scheduling_strategy()
         CNodeLabelSchedulingStrategy* mutable_node_label_scheduling_strategy()
+        CCostAwareSchedulingStrategy* mutable_cost_aware_scheduling_strategy()
     cdef cppclass CAddress "ray::rpc::Address":
         CAddress()
         const c_string &SerializeAsString() const

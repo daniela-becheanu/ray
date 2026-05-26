@@ -100,6 +100,7 @@ from ray.includes.common cimport (
     CPlacementGroupSchedulingStrategy,
     CNodeAffinitySchedulingStrategy,
     CNodeLabelSchedulingStrategy,
+    CCostAwareSchedulingStrategy,
     CLabelMatchExpressions,
     CLabelMatchExpression,
     CLabelIn,
@@ -3458,14 +3459,18 @@ cdef class CoreWorker:
             self.python_label_match_expressions_to_c(
                 python_scheduling_strategy.soft,
                 c_node_label_scheduling_strategy[0].mutable_soft())
+        elif python_scheduling_strategy == "COST_AWARE":
+            c_scheduling_strategy[0].mutable_cost_aware_scheduling_strategy()
         else:
             raise ValueError(
                 f"Invalid scheduling_strategy value "
                 f"{python_scheduling_strategy}. "
                 f"Valid values are [\"DEFAULT\""
                 f" | \"SPREAD\""
+                f" | \"COST_AWARE\""
                 f" | PlacementGroupSchedulingStrategy"
-                f" | NodeAffinitySchedulingStrategy]")
+                f" | NodeAffinitySchedulingStrategy"
+                f" | NodeLabelSchedulingStrategy]")
 
     def submit_task(self,
                     Language language,
