@@ -99,6 +99,7 @@ from ray.includes.common cimport (
     CSchedulingStrategy,
     CPlacementGroupSchedulingStrategy,
     CNodeAffinitySchedulingStrategy,
+    CDataLocalitySpreadSchedulingStrategy,
     CNodeLabelSchedulingStrategy,
     CLabelMatchExpressions,
     CLabelMatchExpression,
@@ -224,6 +225,7 @@ from ray._private import external_storage
 from ray.util.scheduling_strategies import (
     PlacementGroupSchedulingStrategy,
     NodeAffinitySchedulingStrategy,
+    DataLocalitySpreadSchedulingStrategy,
     NodeLabelSchedulingStrategy,
     In,
     NotIn,
@@ -3458,6 +3460,10 @@ cdef class CoreWorker:
             self.python_label_match_expressions_to_c(
                 python_scheduling_strategy.soft,
                 c_node_label_scheduling_strategy[0].mutable_soft())
+        elif isinstance(python_scheduling_strategy,
+                        DataLocalitySpreadSchedulingStrategy):
+            c_scheduling_strategy[0] \
+                .mutable_data_locality_spread_scheduling_strategy()
         else:
             raise ValueError(
                 f"Invalid scheduling_strategy value "
@@ -3465,7 +3471,8 @@ cdef class CoreWorker:
                 f"Valid values are [\"DEFAULT\""
                 f" | \"SPREAD\""
                 f" | PlacementGroupSchedulingStrategy"
-                f" | NodeAffinitySchedulingStrategy]")
+                f" | NodeAffinitySchedulingStrategy"
+                f" | DataLocalitySpreadSchedulingStrategy]")
 
     def submit_task(self,
                     Language language,

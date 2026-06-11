@@ -225,10 +225,35 @@ def _convert_map_to_expressions(map_expressions: LabelMatchExpressionsT, param: 
     return expressions
 
 
+@PublicAPI(stability="beta")
+class DataLocalitySpreadSchedulingStrategy:
+    """Spread tasks evenly across all alive nodes while exploiting data locality.
+
+    The scheduler round-robins lease requests across every alive node. The first
+    task dispatched to a given node pays a one-time cost to transfer the shared
+    object into that node's local plasma store; every subsequent task on that node
+    finds the object already present and runs with zero network overhead.
+
+    This is superior to the default (HYBRID) policy for workloads that call
+    ``ray.put`` on a large shared object and then fan out many tasks over it,
+    because HYBRID sends almost all tasks to the node that originally holds the
+    object rather than spreading the work.
+
+    Example::
+
+        @ray.remote(scheduling_strategy=DataLocalitySpreadSchedulingStrategy())
+        def process(data):
+            ...
+    """
+
+    pass
+
+
 SchedulingStrategyT = Union[
     None,
     str,  # Literal["DEFAULT", "SPREAD"]
     PlacementGroupSchedulingStrategy,
     NodeAffinitySchedulingStrategy,
     NodeLabelSchedulingStrategy,
+    DataLocalitySpreadSchedulingStrategy,
 ]

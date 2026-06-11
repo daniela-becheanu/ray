@@ -209,6 +209,8 @@ cdef extern from "src/ray/protobuf/common.pb.h" nogil:
         CDefaultSchedulingStrategy()
     cdef cppclass CSpreadSchedulingStrategy "ray::rpc::SpreadSchedulingStrategy":  # noqa: E501
         CSpreadSchedulingStrategy()
+    cdef cppclass CDataLocalitySpreadSchedulingStrategy "ray::rpc::DataLocalitySpreadSchedulingStrategy":  # noqa: E501
+        CDataLocalitySpreadSchedulingStrategy()
     cdef cppclass CPlacementGroupSchedulingStrategy "ray::rpc::PlacementGroupSchedulingStrategy":  # noqa: E501
         CPlacementGroupSchedulingStrategy()
         void set_placement_group_id(const c_string& placement_group_id)
@@ -228,6 +230,7 @@ cdef extern from "src/ray/protobuf/common.pb.h" nogil:
         CPlacementGroupSchedulingStrategy* mutable_placement_group_scheduling_strategy()  # noqa: E501
         CNodeAffinitySchedulingStrategy* mutable_node_affinity_scheduling_strategy()
         CNodeLabelSchedulingStrategy* mutable_node_label_scheduling_strategy()
+        CDataLocalitySpreadSchedulingStrategy* mutable_data_locality_spread_scheduling_strategy()  # noqa: E501
     cdef cppclass CAddress "ray::rpc::Address":
         CAddress()
         const c_string &SerializeAsString() const

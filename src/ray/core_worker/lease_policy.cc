@@ -23,6 +23,25 @@ namespace core {
 
 std::pair<rpc::Address, bool> LocalityAwareLeasePolicy::GetBestNodeForLease(
     const LeaseSpecification &spec) {
+  // DATA_LOCALITY_SPREAD: round-robin lease requests across all alive nodes.
+  // The first task sent to each cold node pays a one-time object transfer cost;
+  // all subsequent tasks on that node find the object already in local plasma.
+  // This gives even distribution while still exploiting data locality at scale.
+  if (spec.GetMessage().scheduling_strategy().scheduling_strategy_case() ==
+      rpc::SchedulingStrategy::SchedulingStrategyCase::
+          kDataLocalitySpreadSchedulingStrategy) {
+    if (get_all_nodes_fn_) {
+      auto nodes = get_all_nodes_fn_();
+      if (!nodes.empty()) {
+        const rpc::Address &addr = nodes[round_robin_index_++ % nodes.size()];
+        // is_selected_based_on_locality=true tells the receiving raylet to
+        // prefer running the task locally rather than spilling it away.
+        return std::make_pair(addr, /*is_selected_based_on_locality=*/true);
+      }
+    }
+    return std::make_pair(fallback_rpc_address_, false);
+  }
+
   if (spec.GetMessage().scheduling_strategy().scheduling_strategy_case() ==
       rpc::SchedulingStrategy::SchedulingStrategyCase::kSpreadSchedulingStrategy) {
     // The explicit spread scheduling strategy

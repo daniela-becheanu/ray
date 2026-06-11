@@ -545,11 +545,37 @@ std::shared_ptr<CoreWorker> CoreWorkerProcessImpl::CreateCoreWorker(
     return address_opt;
   };
 
+  // Returns all alive nodes sorted by node_id, used by DataLocalitySpread policy
+  // to round-robin lease requests evenly across the cluster.
+  auto get_all_nodes_fn = [this]() -> std::vector<rpc::Address> {
+    auto core_worker = GetCoreWorker();
+    auto all_nodes =
+        core_worker->gcs_client_->Nodes().GetAllNodeAddressAndLiveness();
+    std::vector<rpc::Address> addresses;
+    addresses.reserve(all_nodes.size());
+    for (const auto &[node_id, node_info] : all_nodes) {
+      if (node_info.state() == rpc::GcsNodeInfo::ALIVE) {
+        rpc::Address addr;
+        addr.set_node_id(node_info.node_id());
+        addr.set_ip_address(node_info.node_manager_address());
+        addr.set_port(node_info.node_manager_port());
+        addresses.push_back(std::move(addr));
+      }
+    }
+    // Sort by node_id bytes for a stable, deterministic round-robin order.
+    std::sort(addresses.begin(), addresses.end(),
+              [](const rpc::Address &a, const rpc::Address &b) {
+                return a.node_id() < b.node_id();
+              });
+    return addresses;
+  };
+
   auto lease_policy =
       RayConfig::instance().locality_aware_leasing_enabled()
           ? std::unique_ptr<LeasePolicyInterface>(
                 std::make_unique<LocalityAwareLeasePolicy>(
-                    *reference_counter, node_addr_factory, raylet_address))
+                    *reference_counter, node_addr_factory, raylet_address,
+                    get_all_nodes_fn))
           : std::unique_ptr<LeasePolicyInterface>(
                 std::make_unique<LocalLeasePolicy>(raylet_address));
 

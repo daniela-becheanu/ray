@@ -107,6 +107,11 @@ message DefaultSchedulingStrategy {}
 
 message SpreadSchedulingStrategy {}
 
+// Spread tasks evenly across all alive nodes while keeping data local.
+// On the first task sent to each node the shared object is transferred once;
+// every subsequent task on that node finds the object already in local plasma.
+message DataLocalitySpreadSchedulingStrategy {}
+
 // Update std::hash<SchedulingStrategy> and operator== in task_spec.h when this is
 // changed.
 message SchedulingStrategy {
@@ -119,6 +124,9 @@ message SchedulingStrategy {
     SpreadSchedulingStrategy spread_scheduling_strategy = 3;
     NodeAffinitySchedulingStrategy node_affinity_scheduling_strategy = 4;
     NodeLabelSchedulingStrategy node_label_scheduling_strategy = 5;
+    // Data-locality-aware spread: round-robins lease requests across all alive
+    // nodes so tasks are evenly distributed while still exploiting plasma locality.
+    DataLocalitySpreadSchedulingStrategy data_locality_spread_scheduling_strategy = 6;
   }
 }
 

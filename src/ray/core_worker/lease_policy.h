@@ -50,16 +50,23 @@ class LeasePolicyInterface {
 
 using NodeAddrFactory = std::function<std::optional<rpc::Address>(const NodeID &node_id)>;
 
+/// Returns the RPC addresses of all currently alive cluster nodes, sorted by
+/// node_id for a deterministic round-robin order. Used by the
+/// DataLocalitySpread policy.
+using NodeListProviderFn = std::function<std::vector<rpc::Address>()>;
+
 /// Class used by the core worker to implement a locality-aware lease policy for
 /// picking a worker node for a lease request. This class is not thread-safe.
 class LocalityAwareLeasePolicy : public LeasePolicyInterface {
  public:
   LocalityAwareLeasePolicy(LocalityDataProviderInterface &locality_data_provider,
                            NodeAddrFactory node_addr_factory,
-                           rpc::Address fallback_rpc_address)
+                           rpc::Address fallback_rpc_address,
+                           NodeListProviderFn get_all_nodes_fn = {})
       : locality_data_provider_(locality_data_provider),
         node_addr_factory_(std::move(node_addr_factory)),
-        fallback_rpc_address_(std::move(fallback_rpc_address)) {}
+        fallback_rpc_address_(std::move(fallback_rpc_address)),
+        get_all_nodes_fn_(std::move(get_all_nodes_fn)) {}
 
   ~LocalityAwareLeasePolicy() override = default;
 
@@ -79,6 +86,12 @@ class LocalityAwareLeasePolicy : public LeasePolicyInterface {
 
   /// RPC address of fallback node (usually the local node).
   rpc::Address fallback_rpc_address_;
+
+  /// Provider of all alive node addresses, used by DataLocalitySpread policy.
+  NodeListProviderFn get_all_nodes_fn_;
+
+  /// Round-robin cursor for DataLocalitySpread policy.
+  size_t round_robin_index_ = 0;
 };
 
 /// Class used by the core worker to implement a local-only lease policy for picking
