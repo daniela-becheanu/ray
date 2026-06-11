@@ -48,15 +48,7 @@ float CostAwareSchedulingPolicy::ComputeCost(
     }
   }
 
-  // ── normalized queue length (proxy) ───────────────────────────────────
-  // True per-node queue depth is not propagated in NodeResources today.
-  // We approximate it with the CPU allocation fraction, which correlates
-  // with the number of concurrently running tasks on the node.
-  // To replace this with a real count, add a `pending_tasks_count` field to
-  // NodeResources and populate it in the ResourceViewSyncMessage heartbeat.
-  const float norm_queue = norm_cpu;
-
-  return kAlpha * norm_cpu + kBeta * norm_mem + kGamma * norm_queue;
+  return kAlpha * norm_cpu + kBeta * norm_mem;
 }
 
 scheduling::NodeID CostAwareSchedulingPolicy::Schedule(

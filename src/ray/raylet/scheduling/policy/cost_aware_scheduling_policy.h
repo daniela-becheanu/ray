@@ -24,14 +24,11 @@ namespace raylet_scheduling_policy {
 
 /// Scheduling policy that selects the node with the minimum weighted cost:
 ///
-///   cost(node) = alpha * norm_cpu(node)
-///              + beta  * norm_mem(node)
-///              + gamma * norm_queue(node)
+///   cost(node) = alpha * norm_cpu(node) + beta * norm_mem(node)
 ///
 /// where:
-///   norm_cpu(node)   = 1 - available_cpu   / total_cpu    (in [0, 1])
-///   norm_mem(node)   = 1 - available_mem   / total_mem    (in [0, 1])
-///   norm_queue(node) = norm_cpu(node)  [proxy: CPU allocation ≈ running tasks]
+///   norm_cpu(node) = 1 - available_cpu / total_cpu  (in [0, 1])
+///   norm_mem(node) = 1 - available_mem / total_mem  (in [0, 1])
 ///
 /// Resources with zero total capacity contribute 0 to their term so that
 /// CPU-only or memory-only nodes are handled gracefully.
@@ -40,7 +37,7 @@ namespace raylet_scheduling_policy {
 /// to satisfy the request are considered.  Nodes with insufficient total
 /// capacity (infeasible) are always skipped.
 ///
-/// Default weights: alpha=0.5, beta=0.3, gamma=0.2.
+/// Default weights: alpha=0.7, beta=0.3.
 class CostAwareSchedulingPolicy : public ISchedulingPolicy {
  public:
   CostAwareSchedulingPolicy(
@@ -59,9 +56,8 @@ class CostAwareSchedulingPolicy : public ISchedulingPolicy {
   // implementation.  To make them user-configurable, add float fields to
   // CostAwareSchedulingStrategy in common.proto and thread them through
   // SchedulingOptions.
-  static constexpr float kAlpha = 0.5f;  ///< Weight for CPU utilization.
+  static constexpr float kAlpha = 0.7f;  ///< Weight for CPU utilization.
   static constexpr float kBeta  = 0.3f;  ///< Weight for memory usage.
-  static constexpr float kGamma = 0.2f;  ///< Weight for queue length proxy.
 
   /// Compute the scalar cost for a node given its current resource view.
   float ComputeCost(const NodeResources &node_resources) const;
