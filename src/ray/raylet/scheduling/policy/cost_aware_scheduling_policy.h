@@ -52,15 +52,30 @@ class CostAwareSchedulingPolicy : public ISchedulingPolicy {
                               SchedulingOptions options) override;
 
  private:
-  // Scheduling weights — kept as compile-time constants for the initial
-  // implementation.  To make them user-configurable, add float fields to
-  // CostAwareSchedulingStrategy in common.proto and thread them through
-  // SchedulingOptions.
-  static constexpr float kAlpha = 0.7f;  ///< Weight for CPU utilization.
-  static constexpr float kBeta  = 0.3f;  ///< Weight for memory usage.
+  // Default scheduling weights — used as fallback when the task makes no
+  // measurable demand on either dimension (e.g. zero-resource tasks).
+  // When the task *does* request resources, weights are computed dynamically
+  // from the task's demand profile (see ComputeCost).
+  static constexpr float kAlpha = 0.7f;  ///< Default weight for CPU utilization.
+  static constexpr float kBeta  = 0.3f;  ///< Default weight for memory usage.
 
-  /// Compute the scalar cost for a node given its current resource view.
-  float ComputeCost(const NodeResources &node_resources) const;
+  // Small additive penalty applied when a node has pending object pulls.
+  // Scheduling a task there risks stalling on argument delivery.
+  static constexpr float kObjectPullPenalty = 0.05f;
+
+  /// Compute the scalar cost for a node given its resource view and the task's
+  /// resource request.  Lower cost → preferred node.
+  ///
+  /// Cost model:
+  ///   1. Demand-adaptive weights: α/β are derived from the task's fractional
+  ///      demand on each resource dimension so the cost signal tracks what the
+  ///      task actually needs.
+  ///   2. Quadratic (convex) penalty: squaring the utilization amplifies
+  ///      differences near saturation, steering tasks away from near-full nodes.
+  ///   3. Object-pull penalty: adds kObjectPullPenalty when the node has
+  ///      queued object transfers that could delay task argument delivery.
+  float ComputeCost(const NodeResources &node_resources,
+                    const ResourceRequest &resource_request) const;
 
   /// Identifier of the local node.
   const scheduling::NodeID local_node_id_;

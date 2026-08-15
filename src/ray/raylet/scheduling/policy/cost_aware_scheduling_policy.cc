@@ -23,32 +23,71 @@ namespace ray {
 namespace raylet_scheduling_policy {
 
 float CostAwareSchedulingPolicy::ComputeCost(
-    const NodeResources &node_resources) const {
+    const NodeResources &node_resources,
+    const ResourceRequest &resource_request) const {
   // ── normalized CPU utilization ─────────────────────────────────────────
   float norm_cpu = 0.0f;
-  {
-    const double total =
-        node_resources.total.Get(scheduling::ResourceID::CPU()).Double();
-    if (total > 0.0) {
-      const double avail =
-          node_resources.available.Get(scheduling::ResourceID::CPU()).Double();
-      norm_cpu = static_cast<float>(1.0 - avail / total);
-    }
+  const double cpu_total =
+      node_resources.total.Get(scheduling::ResourceID::CPU()).Double();
+  if (cpu_total > 0.0) {
+    const double avail =
+        node_resources.available.Get(scheduling::ResourceID::CPU()).Double();
+    norm_cpu = static_cast<float>(1.0 - avail / cpu_total);
   }
 
   // ── normalized memory usage ────────────────────────────────────────────
   float norm_mem = 0.0f;
+  const double mem_total =
+      node_resources.total.Get(scheduling::ResourceID::Memory()).Double();
+  if (mem_total > 0.0) {
+    const double avail =
+        node_resources.available.Get(scheduling::ResourceID::Memory()).Double();
+    norm_mem = static_cast<float>(1.0 - avail / mem_total);
+  }
+
+  // ── demand-adaptive weights ────────────────────────────────────────────
+  // Express the task's request as a fraction of this node's total capacity
+  // for each dimension.  Normalising these fractions gives weights that
+  // reflect the task's actual resource profile: a CPU-heavy task gets a
+  // high alpha (cares about CPU availability), a memory-heavy task gets a
+  // high beta.  Falls back to kAlpha/kBeta when both demands are negligible
+  // (e.g. zero-resource tasks).
+  float alpha = kAlpha;
+  float beta  = kBeta;
   {
-    const double total =
-        node_resources.total.Get(scheduling::ResourceID::Memory()).Double();
-    if (total > 0.0) {
-      const double avail =
-          node_resources.available.Get(scheduling::ResourceID::Memory()).Double();
-      norm_mem = static_cast<float>(1.0 - avail / total);
+    const float cpu_demand = (cpu_total > 0.0)
+        ? static_cast<float>(
+              resource_request.Get(scheduling::ResourceID::CPU()).Double() /
+              cpu_total)
+        : 0.0f;
+    const float mem_demand = (mem_total > 0.0)
+        ? static_cast<float>(
+              resource_request.Get(scheduling::ResourceID::Memory()).Double() /
+              mem_total)
+        : 0.0f;
+    const float total_demand = cpu_demand + mem_demand;
+    if (total_demand > 1e-6f) {
+      alpha = cpu_demand / total_demand;
+      beta  = mem_demand / total_demand;
     }
   }
 
-  return kAlpha * norm_cpu + kBeta * norm_mem;
+  // ── quadratic (convex) penalty ─────────────────────────────────────────
+  // Squaring the utilization amplifies cost differences near saturation:
+  // a node at 90 % incurs 4× the cost of a node at 45 %, whereas a linear
+  // model would only give a 2× difference.  This steers tasks away from
+  // near-saturated nodes much more aggressively than the linear form.
+  float cost = alpha * norm_cpu * norm_cpu + beta * norm_mem * norm_mem;
+
+  // ── object-pull backpressure ───────────────────────────────────────────
+  // A node with queued object pulls is waiting on network transfers; a task
+  // scheduled there will stall on argument delivery.  Add a small penalty
+  // so the scheduler prefers nodes that are ready to execute immediately.
+  if (node_resources.object_pulls_queued) {
+    cost += kObjectPullPenalty;
+  }
+
+  return cost;
 }
 
 scheduling::NodeID CostAwareSchedulingPolicy::Schedule(
@@ -87,7 +126,7 @@ scheduling::NodeID CostAwareSchedulingPolicy::Schedule(
       continue;
     }
 
-    const float cost = ComputeCost(node_resources);
+    const float cost = ComputeCost(node_resources, resource_request);
     RAY_LOG(DEBUG) << "CostAware node=" << node_id.ToInt() << " cost=" << cost;
 
     // Lower cost wins; break ties deterministically by node ID (smaller wins).
